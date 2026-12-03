@@ -283,12 +283,13 @@ try { if (new URLSearchParams(location.search).has('xem')) isAdmin = false; } ca
 
 // [ĐIỀN TÀI KHOẢN CỦA CÁC NHÀ VÀO ĐÂY NẾU MUỐN] – bin: mã BIN ngân hàng, acc: số TK, holder: tên chủ TK không dấu viết hoa
 const BANK_PRESET = {
-  f_phuc:  { bin: '970441', acc: '981868838', holder: 'VU THI QUE' },          // VIB
+  f_phuc:  { bin: '970432', acc: '30783972', holder: 'PHAM HUU PHUC' },       // VPBank
   f_dong:  { bin: '970440', acc: '000000621268', holder: 'NGUYEN QUYNH DONG' }, // SeABank
   f_duy:   { bin: '970407', acc: '19035725082011', holder: 'DOAN PHUONG DUY' }, // Techcombank
   f_tuan:  { bin: '970436', acc: '0991000008884', holder: 'NGUYEN QUYNH DUONG' }, // Vietcombank
   f_cuong: { bin: '', acc: '', holder: '' },
 };
+const BANK_VER = 2; // tăng số này mỗi khi đổi BANK_PRESET để máy đã lưu bản cũ cập nhật theo
 const BANKS = [['970432','VPBank'],['970436','Vietcombank'],['970415','VietinBank'],['970418','BIDV'],['970405','Agribank'],['970407','Techcombank'],['970422','MB'],['970416','ACB'],['970423','TPBank'],['970403','Sacombank'],['970437','HDBank'],['970441','VIB'],['970443','SHB'],['970426','MSB'],['970448','OCB'],['970440','SeABank'],['970431','Eximbank'],['970449','LPBank']];
 const WEIGHT_CYCLE = [0.8, 1, 2, 0.5, 0];        // vòng bấm tỉ lệ
 const WEIGHTS = [2, 1, 0.8, 0.5, 0];             // các mức hợp lệ
@@ -352,6 +353,8 @@ function loadState() {
     const s = JSON.parse(localStorage.getItem(STORE_KEY));
     if (s && s.roster && Array.isArray(s.roster.families) && Array.isArray(s.events)) {
       s.sumPaid = s.sumPaid || {};
+      // BANK_PRESET đã đổi so với lần lưu trước: ghi đè tài khoản các nhà có trong BANK_PRESET
+      if ((s.bankVer || 1) < BANK_VER) { s.roster.families.forEach(f => { const pre = BANK_PRESET[f.id]; if (pre && pre.acc) f.bank = { ...pre }; }); s.bankVer = BANK_VER; }
       // Nhà chưa có số TK, hoặc số TK cũ là phần đầu bị cắt của số đúng trong BANK_PRESET: lấy theo BANK_PRESET
       s.roster.families.forEach(f => {
         const pre = BANK_PRESET[f.id]; if (!pre || !pre.acc) return;
@@ -361,7 +364,7 @@ function loadState() {
       return s;
     }
   } catch (e) {}
-  return { roster: defaultRoster(), events: [], sumPaid: {} };
+  return { roster: defaultRoster(), events: [], sumPaid: {}, bankVer: BANK_VER };
 }
 let state = loadState();
 // Người không phải chủ trang luôn dùng danh bạ + tài khoản gốc trong file; danh bạ đã lưu trên máy (của chủ trang) được giữ riêng
