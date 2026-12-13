@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Chia tiền VMP</title>
+<meta name="claude:search" content="Trang chia tiền ăn chơi giữa các gia đình trong nhóm Pickleball: nhập từng buổi, số tiền, ai trả, ai đi, rồi xem mỗi nhà chuyển cho ai bao nhiêu kèm mã QR ngân hàng. Có thể nói hoặc gõ một câu mô tả buổi đi chơi để tự tạo sự kiện. Giao diện vàng xoài kiểu sticker, giống một tờ bill chia tiền.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1327,7 +1328,8 @@ const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition || 
 let dictCap = null, sampleCap = null, dictDenied = false;
 const voice = { open: false, step: 'say', text: '', interim: '', listening: false, rec: null, d: null, busy: false, err: '' };
 const canAI = () => !!sampleCap;
-const canListen = () => (!!dictCap && !dictDenied) || !!SpeechRec;
+// Trong khung claude.ai trình duyệt chặn micro của Web Speech: chỉ dùng dictation của nền tảng
+const canListen = () => (!!dictCap && !dictDenied) || (!!SpeechRec && !HAS_RUNTIME);
 
 // ---------- Chuẩn hoá ----------
 const lowerVi = s => String(s || '').normalize('NFC').toLowerCase();
@@ -1735,13 +1737,13 @@ function toggleMic() {
       const code = String((err && (err.code || err.message)) || err);
       if (/not_granted/.test(code)) dictDenied = true;
       voice.listening = false;
-      if (SpeechRec && dictDenied) { try { voice.listening = true; startWebSpeech(); } catch (e) { voice.listening = false; } }
+      if (SpeechRec && dictDenied && !HAS_RUNTIME) { try { voice.listening = true; startWebSpeech(); } catch (e) { voice.listening = false; } }
       if (!voice.listening) voice.err = 'Chưa dùng được micro ở đây. Bạn gõ, hoặc dùng nút micro trên bàn phím nhé.';
       paintVoice();
     });
     return;
   }
-  if (!SpeechRec) return;
+  if (!SpeechRec || HAS_RUNTIME) return;
   try { voice.listening = true; startWebSpeech(); }
   catch (e) { voice.listening = false; voice.err = 'Không bật được micro. Bạn gõ, hoặc dùng nút micro trên bàn phím nhé.'; }
   paintVoice();
