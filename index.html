@@ -258,7 +258,32 @@ body.has-dock #toast{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
 .imgs figure{margin:0;border:2px solid var(--line);border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:8px;background:var(--chip)}
 .imgs img{width:100%;border-radius:8px;border:1px solid var(--line);max-height:360px;object-fit:contain;background:#fff}
 .imgs figcaption{font-size:13px;font-weight:700}
+/* Nhập bằng giọng nói */
+.tab.voice{background:var(--accent);color:var(--on-accent)}
+.vex{background:var(--soft);border:2px dashed var(--line);border-radius:14px;padding:10px 12px;font-size:14px;line-height:1.45}
+.vex b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.vmic{width:96px;height:96px;border-radius:50%;border:3px solid var(--line);background:var(--accent);color:#fff;box-shadow:4px 4px 0 var(--shadow);align-self:center;cursor:pointer;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.vmic:active{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--shadow)}
+.vmic.on{background:var(--accent2);animation:vpulse 1.3s ease-out infinite}
+@keyframes vpulse{0%{box-shadow:0 0 0 0 rgba(0,133,122,.55),4px 4px 0 var(--shadow)}100%{box-shadow:0 0 0 22px rgba(0,133,122,0),4px 4px 0 var(--shadow)}}
+.vstate{text-align:center;font-weight:700;font-size:14px;color:var(--muted);min-height:20px}
+textarea{font:inherit;font-size:16px;width:100%;min-width:0;border:2px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--field);color:var(--field-fg);resize:vertical;line-height:1.45}
+.vinterim{font-style:italic;color:var(--muted);font-size:14px;min-height:0}
+.vinterim:empty,#vErr:empty{display:none}
+.vsaid{font-size:14px;background:var(--soft);border-radius:12px;padding:8px 12px;line-height:1.45}
+.vsaid span{display:block;font-size:12px;font-weight:700;color:var(--muted)}
+.vnotes{border:2px solid var(--neg);color:var(--neg);border-radius:12px;padding:8px 12px;font-weight:700;font-size:14px}
+.vfams{display:flex;flex-direction:column;gap:8px}
+.vfam{border:2px solid var(--line);border-left:8px solid var(--fc);border-radius:14px;padding:8px;background:var(--chip);display:flex;flex-direction:column;gap:6px}
+.vfam.off{background:var(--off);opacity:.8}
+.vfam .switch{align-self:flex-start}
+.vppl{display:flex;flex-wrap:wrap;gap:6px}
+.vchip{min-height:40px;border:2px solid var(--line);border-radius:999px;background:var(--field);color:var(--field-fg);padding:0 12px;font-weight:700;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.vchip.ab{background:transparent;border-style:dashed;opacity:.6;font-weight:600}
+.vchip.g{cursor:default;padding-right:2px}
+.vchip .xbtn{min-height:36px;min-width:36px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (prefers-reduced-motion:reduce){.vmic.on{animation:none}}
 </style>
 </head>
 <body>
@@ -706,13 +731,14 @@ function tabsHTML() {
   return `<nav class="tabs" aria-label="Sự kiện">
     ${evs.map(e => `<button class="tab${ui.tab === e.id ? ' on' : ''}" data-act="tab" data-id="${e.id}"><b data-tabname="${e.id}">${esc(e.name || 'Sự kiện')}</b><small>${fmtDate(e.date)}</small></button>`).join('')}
     ${evs.length >= 2 ? `<button class="tab sum${ui.tab === 'sum' ? ' on' : ''}" data-act="tab" data-id="sum"><b>Tổng hợp</b><small>${evs.filter(e => !e.excl).length}/${evs.length} sự kiện</small></button>` : ''}
+    <button class="tab add voice" data-act="voice">🎤 Nói để tạo</button>
     <button class="tab add" data-act="newEvent">+ Sự kiện mới</button>
     <button class="tab add" data-act="newPickle">+ Pickleball</button>
   </nav>`;
 }
 function mainHTML() {
   if (!state.events.length) return `<div class="card empty"><h2>Chưa có sự kiện nào</h2><p class="muted">Tạo một buổi đi chơi hoặc một buổi Pickleball để bắt đầu chia tiền.</p>
-    <div class="btnrow"><button class="btn primary" data-act="newEvent">+ Sự kiện mới</button><button class="btn teal" data-act="newPickle">+ Pickleball</button></div></div>
+    <div class="btnrow"><button class="btn primary" data-act="voice">🎤 Nói để tạo</button><button class="btn" data-act="newEvent">+ Sự kiện mới</button><button class="btn teal" data-act="newPickle">+ Pickleball</button></div></div>
     <div class="layout" style="margin-top:18px"><section class="in-col">${rosterHTML()}</section></div>`;
   if (ui.tab === 'sum') { const S = computeSummary(); return `<div class="layout"><section class="bill-col" id="billCol">${sumBillHTML(S)}</section><section class="in-col">${sumInputsHTML()}${rosterHTML()}</section></div>`; }
   const ev = curEvent(), r = computeEvent(ev);
@@ -963,6 +989,7 @@ document.addEventListener('click', e => {
     case 'selAll': state.events.forEach(x => delete x.excl); commit(); break;
     case 'selNone': state.events.forEach(x => x.excl = true); commit(); break;
     case 'closeModal': closeModal(); break;
+    case 'voice': openVoice(); break;
     case 'goBill': { const b = $('#billCol'); if (b) b.scrollIntoView({ behavior: smooth(), block: 'start' }); break; }
     case 'goAmount': { const a = $('#amtInput'); if (a) { a.scrollIntoView({ behavior: smooth(), block: 'center' }); a.focus({ preventScroll: true }); } break; }
     case 'copy': copyText(t.dataset.text).then(ok => toast(ok ? 'Đã sao chép ' + t.dataset.text : 'Không sao chép được')); break;
@@ -1063,7 +1090,7 @@ function zaloText() {
 
 /* --- Cửa sổ --- */
 function showModal(html, wide) { const m = $('#modal'); m.innerHTML = `<div class="mbox${wide ? ' wide' : ''}">${html}</div>`; m.classList.add('show'); m.scrollTop = 0; }
-function closeModal() { const m = $('#modal'); m.classList.remove('show'); m.innerHTML = ''; reportFiles.forEach(f => f.url && URL.revokeObjectURL(f.url)); reportFiles = []; }
+function closeModal() { if (voice.open) { voice.open = false; stopListening(); } const m = $('#modal'); m.classList.remove('show'); m.innerHTML = ''; reportFiles.forEach(f => f.url && URL.revokeObjectURL(f.url)); reportFiles = []; }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#modal').classList.contains('show')) closeModal(); });
 
 // Thông tin một khoản chuyển (dùng cho cửa sổ QR và ảnh QR)
@@ -1289,6 +1316,588 @@ async function saveZip() {
   saveFile(`vmp-${M.isSum ? 'tong-hop' : slug(M.title)}-${ddmm(M.dateISO)}.zip`, makeZip(files));
 }
 
+/* ==================== 12. NHẬP SỰ KIỆN BẰNG GIỌNG NÓI ==================== */
+// Luồng: bấm "Nói để tạo" → nói (hoặc gõ, hoặc đọc bằng nút micro trên bàn phím điện thoại) → máy hiểu câu
+// → xem lại, sửa → "Tạo sự kiện".
+// Nghe: claude.ai có sẵn "dictation"; trình duyệt khác dùng Web Speech (Chrome, Edge, Safari). Không có thì gõ / micro bàn phím.
+// Hiểu câu: mặc định dùng bộ đọc tiếng Việt chạy ngay trên máy (không gửi đi đâu, không tốn phí).
+// Tuỳ chọn "Nhờ Claude hiểu": chỉ có khi mở trang trên claude.ai (dùng hạn mức Claude của người đang xem).
+// Trên GitHub Pages / file trên máy: chỉ dùng bộ đọc trên máy, không cần tài khoản hay khoá gì.
+const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+let dictCap = null, sampleCap = null, dictDenied = false;
+const voice = { open: false, step: 'say', text: '', interim: '', listening: false, rec: null, d: null, busy: false, err: '' };
+const canAI = () => !!sampleCap;
+const canListen = () => (!!dictCap && !dictDenied) || !!SpeechRec;
+
+// ---------- Chuẩn hoá ----------
+const lowerVi = s => String(s || '').normalize('NFC').toLowerCase();
+// Bỏ dấu từng ký tự, GIỮ NGUYÊN độ dài để vị trí trong bản không dấu khớp với câu gốc
+function stripVi(L) {
+  let o = '';
+  for (let i = 0; i < L.length; i++) { const c = L[i]; o += c === 'đ' ? 'd' : (c.normalize('NFD')[0] || ' '); }
+  return o;
+}
+const isW = c => !!c && /[a-z0-9]/.test(c);
+
+const DIG = { mot: 1, mốt: 1, hai: 2, ba: 3, bon: 4, tu: 4, nam: 5, lam: 5, sau: 6, bay: 7, tam: 8, chin: 9 };
+const MONEY_U = { ty: 1e9, ti: 1e9, trieu: 1e6, tr: 1e6, cu: 1e6, nghin: 1e3, ngan: 1e3, k: 1e3 };
+const NUM_NEXT = new Set(['tram', 'muoi', 'nghin', 'ngan', 'trieu', 'ty', 'ti', 'cu', 'tr', 'k', 'ruoi']);
+const NUM_PREV = new Set(['thu', 'ngay', 'mung', 'thang', 'tram', 'trieu', 'nghin', 'ngan', 'tr', 'cu', 'ty', 'linh', 'le']);
+// Tên trùng với từ thường khi gõ không dấu: chỉ nhận khi có "nhà/anh/chị…" đứng trước
+const AMBIG = new Set(['dong', 'do', 'mo', 'bon', 'que', 'bin', 'cun', 'min', 'ha', 'nam', 'sau', 'ba', 'bay', 'tam', 'mot', 'tu']);
+
+// ---------- Tìm tên người / nhà trong câu ----------
+function findMentions(L, W, accented) {
+  const keys = [];
+  fams().forEach(f => {
+    f.members.forEach(m => keys.push({ name: lowerVi(m.name).trim(), kind: 'mem', id: m.id, fam: f.id }));
+    shortName(f.name).split(/\s*[–—\-&,+]\s*|\s+và\s+/).map(s => lowerVi(s).trim()).filter(Boolean)
+      .forEach(k => keys.push({ name: k, kind: 'famkey', fam: f.id }));
+  });
+  const hay = accented ? L : W;
+  const taken = new Uint8Array(L.length);
+  const out = [];
+  keys.sort((a, b) => b.name.length - a.name.length);
+  const seen = new Set();
+  for (const k of keys) {
+    const needle = accented ? k.name : stripVi(k.name);
+    if (!needle || seen.has(needle + '|' + k.kind + '|' + (k.id || k.fam))) continue;
+    seen.add(needle + '|' + k.kind + '|' + (k.id || k.fam));
+    let from = 0, at;
+    while ((at = hay.indexOf(needle, from)) >= 0) {
+      from = at + 1;
+      const end = at + needle.length;
+      if (isW(W[at - 1]) || isW(W[end])) continue;
+      let busy = false; for (let i = at; i < end; i++) if (taken[i]) { busy = true; break; }
+      if (busy) continue;
+      const before = W.slice(Math.max(0, at - 16), at);
+      const famPre = /(?:^|\s)(?:nha|gia dinh|ben nha|ben)\s+(?:(?:anh|chi|em|co|chu|ong|ba|bac)\s+)?$/.exec(before);
+      const honor = /(?:^|\s)(?:nha|anh|chi|em|be|co|chu|ban|ong|bac|thang|con)\s+$/.test(before);
+      if (!accented && AMBIG.has(stripVi(k.name)) && !honor) continue;
+      const famKeyHere = keys.some(x => x.kind === 'famkey' && x.fam === k.fam && x.name === k.name);
+      let m;
+      if (famPre && famKeyHere) m = { kind: 'fam', fam: k.fam, s: at - famPre[0].length + (famPre[0].startsWith(' ') ? 1 : 0), e: end };
+      else if (k.kind === 'mem') m = { kind: 'mem', id: k.id, fam: k.fam, s: at, e: end };
+      else if (k.kind === 'famkey') {
+        // Tên nhà không trùng ai trong nhà: coi như nói về cả nhà
+        if (keys.some(x => x.kind === 'mem' && x.name === k.name)) continue;
+        m = { kind: 'fam', fam: k.fam, s: at, e: end };
+      } else continue;
+      for (let i = m.s; i < m.e; i++) taken[i] = 1;
+      out.push(m);
+    }
+  }
+  out.sort((a, b) => a.s - b.s);
+  // "nhà Phúc – Quế", "nhà Phúc và Quế": gộp tên thứ hai vào cùng một lần nhắc nhà
+  const merged = [];
+  for (const m of out) {
+    const p = merged[merged.length - 1];
+    if (p && p.kind === 'fam' && m.fam === p.fam && /^[\s,\-–—&]*(?:va\s*)?$/.test(W.slice(p.e, m.s))) { p.e = m.e; continue; }
+    merged.push(m);
+  }
+  return merged;
+}
+
+// ---------- Đổi chữ số tiếng Việt thành số ----------
+function readNumWords(T, i) {
+  const d = j => DIG[T[j]];
+  const ctxOK = j => NUM_NEXT.has(T[j + 1]) || NUM_PREV.has(T[j - 1]) || /^\d/.test(T[j - 1] || '');
+  const yearish = j => T[j] === 'nam' && (/^\d{4}$/.test(T[j + 1] || '') || /^(nay|ngoai|truoc|roi|moi|sau|toi)$/.test(T[j + 1] || ''));
+  let j = i, v = 0, got = false;
+  if (d(j) != null && T[j + 1] === 'tram') {
+    v += d(j) * 100; j += 2; got = true;
+    if ((T[j] === 'linh' || T[j] === 'le') && d(j + 1) != null) return [v + d(j + 1), j + 2];
+    if (d(j) != null && T[j + 1] !== 'muoi' && T[j + 1] !== 'tram') return [v + d(j) * 10, j + 1]; // "một trăm hai" = 120
+  }
+  if (T[j] === 'muoi' && !(d(j - 1) != null && j - 1 >= i)) {
+    v += 10; j++; got = true;
+    if (d(j) != null && T[j + 1] !== 'tram' && !yearish(j)) { v += d(j); j++; }
+    return [v, j];
+  }
+  if (d(j) != null && T[j + 1] === 'muoi' && !yearish(j)) {
+    v += d(j) * 10; j += 2; got = true;
+    if (d(j) != null && T[j + 1] !== 'tram' && T[j + 1] !== 'muoi' && !yearish(j)) { v += d(j); j++; }
+    return [v, j];
+  }
+  if (!got && d(j) != null && !yearish(j) && ctxOK(j)) { v += d(j); j++; got = true; }
+  return got ? [v, j] : null;
+}
+function numWordsToDigits(T) {
+  const out = [];
+  for (let i = 0; i < T.length;) { const r = readNumWords(T, i); if (r) { out.push(String(r[0])); i = r[1]; } else out.push(T[i++]); }
+  return out;
+}
+
+// ---------- Số tiền ----------
+function numTok(t) {
+  const m = /^(\d+(?:[.,]\d+)*)(k)?$/.exec(t || ''); if (!m) return null;
+  const s = m[1]; let n;
+  if (/^\d{1,3}(?:[.,]\d{3})+$/.test(s)) n = +s.replace(/[.,]/g, '');
+  else if (/^\d+[.,]\d+$/.test(s)) n = parseFloat(s.replace(',', '.'));
+  else if (/^\d+$/.test(s)) n = +s; else return null;
+  return { n, k: !!m[2], digits: s };
+}
+const isDong = t => /^(dong|d|vnd|vnđ)$/.test(t || '');
+function moneyAt(T, i) {
+  const a = numTok(T[i]); if (!a) return null;
+  let j = i + 1, total, unit;
+  if (a.k) { unit = 1e3; total = a.n * 1e3; }
+  else if (MONEY_U[T[j]]) { unit = MONEY_U[T[j]]; total = a.n * unit; j++; }
+  else {
+    if (a.n >= 1000 && Number.isInteger(a.n) && (/[.,]/.test(a.digits) || isDong(T[j]) || a.n >= 10000)) return { v: a.n, i, j: j + (isDong(T[j]) ? 1 : 0) };
+    return null;
+  }
+  for (;;) {
+    if (T[j] === 'ruoi') { total += unit / 2; j++; break; }
+    if ((T[j] === 'le' || T[j] === 'linh') && numTok(T[j + 1])) j++;
+    const b = numTok(T[j]); if (!b || !Number.isInteger(b.n)) break;
+    const u2 = b.k ? 1e3 : MONEY_U[T[j + 1]];
+    if (u2 && u2 < unit) { total += b.n * u2; unit = u2; j += b.k ? 1 : 2; continue; }
+    if (!u2 && unit >= 1e6 && /^\d{1,3}$/.test(b.digits)) { total += b.n * unit / Math.pow(10, b.digits.length); j++; } // 1 triệu 2 = 1.200.000
+    break;
+  }
+  if (isDong(T[j])) j++;
+  return { v: Math.round(total), i, j };
+}
+function findAmount(T) {
+  const cands = [];
+  for (let i = 0; i < T.length; i++) {
+    if (/^(ngay|mung|thang|thu|nam|luc)$/.test(T[i - 1] || '') && !MONEY_U[T[i + 1]] && !/k$/.test(T[i])) continue;
+    const m = moneyAt(T, i); if (m && m.v >= 1000 && m.v <= 1e11) { cands.push(m); i = m.j - 1; }
+  }
+  if (!cands.length) return null;
+  const cue = c => /(^|\s)(het|tong|tien|chi|tra|la|mat|tinh|bill|bi|thanh toan|tong cong|ca thay|tat ca)$/.test(T.slice(Math.max(0, c.i - 3), c.i).join(' '));
+  return (cands.find(cue) || cands.reduce((a, b) => (b.v > a.v ? b : a))).v;
+}
+
+// ---------- Ngày ----------
+function isoOf(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+function findDate(S, now) {
+  const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const add = n => { const d = new Date(base); d.setDate(d.getDate() + n); return isoOf(d); };
+  const mk = (y, mo, da) => {
+    if (!(mo >= 1 && mo <= 12 && da >= 1 && da <= 31)) return null;
+    let yy = y ? (y < 100 ? 2000 + y : y) : base.getFullYear();
+    let d = new Date(yy, mo - 1, da);
+    if (!y && d - base > 7 * 864e5) d = new Date(yy - 1, mo - 1, da); // không nói năm: lấy ngày đã qua gần nhất
+    return d.getMonth() === mo - 1 ? isoOf(d) : null;
+  };
+  let m;
+  if ((m = /(?:^|\s)(\d{1,2})[\/-](\d{1,2})(?:[\/-](\d{2,4}))?(?=\s|$)/.exec(S))) { const r = mk(+m[3] || 0, +m[2], +m[1]); if (r) return r; }
+  if ((m = /(?:^|\s)(?:ngay|mung) (\d{1,2}) thang (\d{1,2})(?: nam (\d{2,4}))?/.exec(S))) { const r = mk(+m[3] || 0, +m[2], +m[1]); if (r) return r; }
+  if ((m = /(?:^|\s)(?:ngay|mung) (\d{1,2})(?=\s|$)(?! (?:nghin|ngan|trieu|k|tr|nguoi))/.exec(S))) {
+    let mo = base.getMonth() + 1; if (+m[1] > base.getDate()) mo -= 1;
+    const r = mo < 1 ? mk(base.getFullYear() - 1, 12, +m[1]) : mk(base.getFullYear(), mo, +m[1]); if (r) return r;
+  }
+  if (/(?:^|\s)hom kia(?=\s|$)/.test(S)) return add(-2);
+  if (/(?:^|\s)(?:hom|toi|dem|trua|chieu|sang) qua(?=\s|$)/.test(S)) return add(-1);
+  if ((m = /(?:^|\s)(?:thu ([2-7])|(chu nhat|cn))(?:\s+(tuan (?:truoc|roi|vua roi|qua)))?(?=\s|$)/.exec(S))) {
+    const dow = m[2] ? 0 : +m[1] - 1, today = base.getDay();
+    if (m[3]) { const mon = (today + 6) % 7; const off = -mon - 7 + ((dow + 6) % 7); return add(off); }
+    let back = (today - dow + 7) % 7; return add(-back);
+  }
+  if (/(?:^|\s)(?:hom|toi|dem|trua|chieu|sang) nay(?=\s|$)/.test(S)) return add(0);
+  return '';
+}
+
+// ---------- Tên sự kiện ----------
+const NAME_KW = [[/pickle|pich ?bon|pic ?bon|pickel|pick ?ball/, 'Pickleball'], [/\blau\b/, 'Ăn lẩu'], [/\bnuong\b|bbq/, 'Đồ nướng'], [/karaoke/, 'Karaoke'],
+  [/cafe|ca phe|coffee/, 'Cà phê'], [/nhau|bia\b/, 'Nhậu'], [/buffet/, 'Buffet'], [/sinh nhat/, 'Sinh nhật'], [/di bien/, 'Đi biển'], [/an toi/, 'Ăn tối'], [/an trua/, 'Ăn trưa'], [/an sang/, 'Ăn sáng']];
+function findName(text, W, mentions, L) {
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  const clean = (a, b) => text.slice(a, b).replace(/\s+/g, ' ').replace(/^[\s,.;:–-]+|[\s,.;:–-]+$/g, '').slice(0, 40).trim();
+  let m = /(?:^|\s)(?:ten(?: su kien)?(?: la)?|su kien(?: ten)?(?: la)?)\s+/.exec(W);
+  let start;
+  if (m && !/^(moi|bang)\b/.test(W.slice(m.index + m[0].length))) start = m.index + m[0].length;
+  else {
+    start = 0;
+    const LEAD = /^(?:\s|,|\.)*(?:(?:tao|them|ghi|nhap)(?: lai)?(?: (?:su kien|buoi|mot buoi|giup))?|hom nay|hom qua|hom kia|(?:toi|trua|sang|chieu|dem) (?:nay|qua)|thu \S+(?: tuan (?:truoc|roi|qua))?|chu nhat(?: tuan (?:truoc|roi|qua))?|cuoi tuan(?: roi| qua| truoc)?|ngay \d+(?:[\/-]\d+)*(?: thang \d+)?|chung minh|chung toi|chung em|ca nhom|nhom minh|nhom|tui|minh|tao|em|anh|ca nha|cac nha|may nha|bon minh|vua roi|luc nay|la|thi)(?=\s|,|$)/;
+    for (let g = 0; g < 8; g++) { const x = LEAD.exec(W.slice(start)); if (!x || !x[0].trim()) break; start += x[0].length; }
+    while (/[\s,.]/.test(W[start] || 'x')) start++;
+  }
+  const rest = W.slice(start);
+  const explicit = !!(m && start === m.index + m[0].length);
+  const stop = explicit ? /[\d,.;!?]/.exec(' ' + rest) : /[\d,.;!?]|\s(?:o|tai|thu (?:hai|ba|tu|nam|sau|bay|\d)|het|tong|tien|nha|gia dinh|do|boi|ngay|hom|thu \d|chia|gom|co|tham gia|khach|ca|tat ca|tra|va|voi|cung|luc|vao|mung|chu nhat|tuan|mat|tinh|moi|nguoi|chi co|chi|(?:sang|trua|chieu|toi|dem) (?:nay|qua|hom|chu nhat|thu|ngay|mung|cuoi))(?=\s|$)/.exec(' ' + rest);
+  let end = start + (stop ? Math.max(0, stop.index - 1 + (stop[0][0] === ' ' ? 1 : 0)) : rest.length);
+  const firstMention = mentions.find(x => x.s >= start); if (!explicit && firstMention && firstMention.s < end) end = firstMention.s;
+  let name = clean(start, end);
+  if (!(name.length > 1) && !explicit) {
+    const act = /(?:^|\s)(?:di|an|uong|danh|choi|xem|hat|nhau|tiec|lien hoan|cafe|ca phe)(?=\s)/.exec(W.slice(start));
+    if (act) {
+      const s2 = start + act.index + (act[0][0] === ' ' ? 1 : 0), r2 = W.slice(s2);
+      const st2 = /[\d,.;!?]|\s(?:het|tong|nha|do|boi|ngay|hom|tra|va|voi|cung|luc|mat)(?=\s|$)/.exec(r2);
+      let e2 = s2 + (st2 ? st2.index : r2.length); const mm = mentions.find(x => x.s >= s2); if (mm && mm.s < e2) e2 = mm.s;
+      name = clean(s2, e2);
+    }
+  }
+  if (L === W && !explicit) for (const [re, nm] of NAME_KW) if (re.test(W)) return nm; // gõ không dấu: dùng tên có dấu sẵn
+  if (name.length > 1 && /[a-zà-ỹđ]/i.test(name)) return cap(name);
+  for (const [re, nm] of NAME_KW) if (re.test(W)) return nm;
+  return 'Đi chơi';
+}
+
+// ---------- Khách mời ----------
+function findGuests(text, W, mentions) {
+  const out = [];
+  const HON = '(?:(?:anh|chi|em|co|chu|bac|ban|ong|ba|be|chau)\\s+)?';
+  const STOP = /^(moi|la|nua|them|di|va|voi|cung|nha|khong|het|tra|ten|cua|den|toi|o|co|thi|tham|gom|nguoi|ban|anh|chi|em|chau|deu|cung|nay|do)$/;
+  const re = new RegExp('(?:^|\\s)(?:khach(?: moi)?|ru them|dan theo|dan them|moi them)\\s+(?:(?:la|ten|ten la|gom|co)\\s+)?', 'g');
+  let m;
+  while ((m = re.exec(W))) {
+    let p = m.index + m[0].length;
+    for (let k = 0; k < 4; k++) {
+      const g = new RegExp('^' + HON + '([a-z]+)').exec(W.slice(p));
+      if (!g || STOP.test(g[1])) break;
+      const s = p, e = p + g[0].length;
+      if (mentions.some(x => x.s < e && x.e > s)) break;
+      const name = text.slice(s, e).trim().replace(/\s+/g, ' ').split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+      const after = W.slice(e);
+      let fam = '', mi = null;
+      const fm = /^\s*(?:,\s*)?(?:di\s+|la\s+)?(?:cung|voi|cua|ben|ban cua|nguoi nha)\s+/.exec(after);
+      if (fm) { const mm = mentions.find(x => x.s >= e + fm[0].length && x.s <= e + fm[0].length + 6); if (mm) { fam = mm.fam; mi = mentions.indexOf(mm); } }
+      if (!out.some(x => x.name === name)) out.push({ id: uid('g'), name, fam, w: 1, mi });
+      p = e;
+      const nx = /^\s*(?:,|va|voi)\s+/.exec(W.slice(p)); if (!nx) break; p += nx[0].length;
+    }
+  }
+  return out;
+}
+
+// ---------- Bộ đọc câu chính ----------
+function voiceParse(text, now = new Date()) {
+  text = String(text || '').normalize('NFC');
+  const L = text.toLowerCase(), W = stripVi(L);
+  const accented = L !== W;
+  const mentions = findMentions(L, W, accented);
+  // Câu đã thay tên bằng @i, tách thành từ
+  let S = W;
+  for (let i = mentions.length - 1; i >= 0; i--) S = S.slice(0, mentions[i].s) + ' @' + i + ' ' + S.slice(mentions[i].e);
+  let T = S.match(/@\d+|\d{1,2}[\/-]\d{1,2}(?:[\/-]\d{2,4})?(?![\d.,])|\d+(?:[.,]\d+)*k?|[a-z]+|[,;.!?]/g) || [];
+  T = numWordsToDigits(T);
+  const J = T.join(' ');
+  const notes = [];
+
+  const amount = findAmount(T);
+  if (!amount) notes.push('Chưa nghe thấy số tiền.');
+  const date = findDate(J, now) || isoOf(now);
+  const mode = /(?:theo|tung|moi) (?:gia dinh|nha|ho)\b|chia deu (?:cho )?(?:cac|moi|\d+) nha|moi nha (?:tra|chiu|gop|\d)/.test(J) ? 'fam' : 'head';
+  const round = !/khong lam tron/.test(J);
+  const pickle = NAME_KW[0][0].test(W);
+
+  // Nhóm tên đứng liền nhau ("nhà Phúc, nhà Đông và nhà Duy") rồi xem từ đứng trước / sau nhóm
+  const CONNECT = new Set([',', 'va', 'voi', 'cung', 'ca', 'lan', 'hay']);
+  const FILL = new Set(['thi', 'deu', 'cung', 'bi', 'da', 'lai', 'hom', 'nay', 'qua', 'ca', 'luc', 'do']);
+  const guests = findGuests(text, W, mentions);
+  const guestFamMention = new Set(guests.map(g => g.mi).filter(x => x != null));
+  const groups = [];
+  for (let i = 0; i < T.length; i++) {
+    if (!/^@\d+$/.test(T[i]) || guestFamMention.has(+T[i].slice(1))) continue;
+    const g = { ids: [+T[i].slice(1)], s: i, e: i };
+    let j = i + 1;
+    for (;;) {
+      let k = j; while (k < T.length && CONNECT.has(T[k])) k++;
+      if (k < T.length && /^@\d+$/.test(T[k]) && !guestFamMention.has(+T[k].slice(1))) { g.ids.push(+T[k].slice(1)); g.e = k; j = k + 1; } else break;
+    }
+    groups.push(g); i = g.e;
+  }
+  const afterOf = g => { const a = []; for (let j = g.e + 1; j < T.length && a.length < 4; j++) { if (/^@/.test(T[j]) || /[.;!?]/.test(T[j])) break; if (!a.length && FILL.has(T[j])) continue; a.push(T[j]); } return a.join(' '); };
+  const beforeOf = g => T.slice(Math.max(0, g.s - 5), g.s).filter(t => !/^@/.test(t)).join(' ').replace(/\s*,$/, '').replace(/\s*(?:anh|chi|em|co|chu|bac|ong|be|thang)$/, '');
+  let payer = '', payerByGuest = false;
+  const pos = [], neg = [];
+  let anyPos = false;
+  for (const g of groups) {
+    const A = afterOf(g), B = beforeOf(g);
+    const isNeg = /^(khong (di|tham gia|co mat|den|toi|choi|an|tg|theo|co)|khong$|vang|nghi|ban\b|o nha|chua (di|den|toi)|om\b|om$)/.test(A) || /(?:^|\s)(tru|ngoai tru|tru ra|tru di|khong co|thieu|vang|vang mat|khong tinh|bo ra)$/.test(B);
+    const isPay = /^(la nguoi |dung ra |se |da |vua )?(tra|chi tien|chi tra|thanh toan|bao|ung|dong tien|quet|bo tien|moc vi|cam tien|giu tien|tt|chuyen tien|tra tien)\b/.test(A) || /(?:^|\s)(do|boi|nguoi tra(?: tien)?(?: la)?|nguoi chi(?: tien)?(?: la)?|tra boi|chi boi|ai tra la|nguoi thanh toan(?: la)?)$/.test(B);
+    if (isNeg) { neg.push(...g.ids); continue; }
+    if (isPay && !payer) payer = mentions[g.ids[0]].fam;
+    const explicitPos = /^(di|tham gia|co mat|cung di|choi|deu di|an|den)\b/.test(A) || /(?:^|\s)(chi co|gom|gom co|co|tham gia|di co|nguoi di(?: la| gom)?|chi|moi|ru|goi|voi|cung|va)$/.test(B);
+    if (isPay && !explicitPos) continue; // chỉ nhắc để nói ai trả
+    if (/(?:^|\s)(o|tai|qua|ve|den)$/.test(B)) continue; // "ở nhà Đông": chỉ là địa điểm
+    const ids = explicitPos ? g.ids : g.ids.filter(i => mentions[i].kind === 'fam'); // nhắc tên một người mà không nói "đi" thì chưa tính
+    if (ids.length) { pos.push(...ids); anyPos = true; }
+  }
+  if (!payer) notes.push('Chưa rõ ai trả: chọn ở dưới.');
+
+  const allIds = fams().map(f => f.id);
+  const explicitAll = /(?:^|\s)(ca (\d+ )?nha|tat ca|ca nhom|du (\d+ )?nha|moi nguoi|ca hoi|ca doi|full)(?=\s|$)/.test(J);
+  let famsOn, absent = [];
+  const tmp = { fams: allIds.slice(), absent: [], guests: [], payer: payer || allIds[0] || '' };
+  if (anyPos && !explicitAll) {
+    const famSet = new Set(), memBy = {};
+    pos.forEach(i => { const m = mentions[i]; if (m.kind === 'fam') famSet.add(m.fam); else (memBy[m.fam] = memBy[m.fam] || new Set()).add(m.id); });
+    Object.keys(memBy).forEach(fid => {
+      if (famSet.has(fid)) return;
+      const f = famById(fid); f.members.forEach(mm => { if (!memBy[fid].has(mm.id)) absent.push(mm.id); });
+    });
+    famsOn = allIds.filter(id => famSet.has(id) || memBy[id] || id === payer);
+  } else if (pickle && !explicitAll) { applyPickleDefaults(tmp); famsOn = tmp.fams; absent = tmp.absent; }
+  else famsOn = allIds.slice();
+  neg.forEach(i => {
+    const m = mentions[i];
+    if (m.kind === 'fam') famsOn = famsOn.filter(x => x !== m.fam);
+    else if (!absent.includes(m.id)) absent.push(m.id);
+  });
+  famsOn = famsOn.filter(fid => { const f = famById(fid); return f && !f.members.every(mm => absent.includes(mm.id)) || (f && !f.members.length); });
+
+  // "anh Hải trả" (khách đi riêng trả tiền)
+  if (!payer) for (const g of guests) { if (new RegExp('(?:^|\\s)' + stripVi(lowerVi(g.name)).replace(/[^a-z ]/g, '') + '\\s+(?:la nguoi\\s+|da\\s+)?(?:tra|thanh toan|bao)(?=\\s|$)').test(W) && !g.fam) { payer = g.id; payerByGuest = true; notes.pop(); break; } }
+
+  return {
+    name: findName(text, W, mentions, L), date, amount: amount || 0, amountRaw: amount ? fmtN(amount) : '',
+    payer: payer || (famsOn[0] || allIds[0] || ''), fams: famsOn, absent, guests, mode, round, notes, via: 'local', said: text,
+  };
+}
+
+// ---------- Nhờ Claude hiểu câu (tuỳ chọn) ----------
+function aiPrompt(text) {
+  const roster = fams().map(f => ({ id: f.id, name: f.name, members: f.members.map(m => ({ id: m.id, name: m.name })) }));
+  return `Bạn giúp một nhóm bạn chia tiền đi chơi. Đọc câu tiếng Việt (có thể do máy nghe chép lại nên sai dấu, thiếu dấu câu) và điền thông tin một sự kiện.
+Hôm nay: ${todayISO()}.
+Danh bạ (JSON): ${JSON.stringify(roster)}
+Quy tắc:
+- name: tên ngắn của buổi (vd "Ăn lẩu", "Pickleball"), không gồm ngày, tiền, tên người.
+- date: YYYY-MM-DD; "hôm qua", "thứ bảy tuần trước"... tính từ hôm nay; không nói thì lấy hôm nay.
+- amount: tổng tiền (đồng, số nguyên). "1 triệu 2" = 1200000, "800k" = 800000, "2 củ rưỡi" = 2500000. Không rõ thì 0.
+- payer: id nhà trả tiền (người trả thuộc nhà nào thì lấy id nhà đó). Nếu một khách đi riêng trả, ghi "guest:" + tên khách. Không rõ thì "".
+- families: id các nhà có đi. Không nói gì về ai đi thì lấy tất cả các nhà. Nếu chỉ kể một số người, lấy nhà của họ.
+- absent: id những thành viên của các nhà có đi nhưng không đi (nói vắng, không đi, hoặc khi chỉ kể tên vài người trong nhà thì những người còn lại vắng).
+- guests: khách không có trong danh bạ; family là id nhà họ đi cùng hoặc "" nếu đi riêng; weight 1 (trẻ nhỏ 0.5).
+- mode: "fam" nếu nói chia theo nhà/gia đình, ngược lại "head".
+- round: false chỉ khi nói không làm tròn.
+Câu: """${text}"""`;
+}
+const AI_KEYS = ['name', 'date', 'amount', 'payer', 'families', 'absent', 'guests', 'mode', 'round'];
+async function aiParse(text) {
+  const prompt = aiPrompt(text);
+  const ask = prompt + '\nChỉ trả về đúng một đối tượng JSON với các khoá: ' + AI_KEYS.join(', ') + '.';
+  let r;
+  if (typeof sampleCap.json === 'function') r = await sampleCap.json(ask, { modelTier: 'quick' });
+  else { const o = await sampleCap(ask, { modelTier: 'quick' }); r = JSON.parse(String(o.text).replace(/^[^{]*/, '').replace(/[^}]*$/, '')); }
+  if (!r || typeof r !== 'object') throw new Error('Claude không trả kết quả');
+  // Kiểm tra lại mọi id theo danh bạ thật
+  const allIds = fams().map(f => f.id);
+  const memIds = new Set(fams().flatMap(f => f.members.map(m => m.id)));
+  const guests = (Array.isArray(r.guests) ? r.guests : []).filter(g => g && String(g.name || '').trim()).slice(0, 10)
+    .map(g => ({ id: uid('g'), name: String(g.name).trim().slice(0, 40), fam: allIds.includes(g.family) ? g.family : '', w: WEIGHTS.includes(Number(g.weight)) ? Number(g.weight) : 1 }));
+  let payer = allIds.includes(r.payer) ? r.payer : '';
+  if (!payer && /^guest:/i.test(r.payer || '')) { const gn = lowerVi(r.payer.slice(6).trim()); const g = guests.find(x => lowerVi(x.name) === gn && !x.fam); if (g) payer = g.id; }
+  let famsOn = (Array.isArray(r.families) ? r.families : []).filter(id => allIds.includes(id));
+  if (!famsOn.length) famsOn = allIds.slice();
+  const amount = Number.isFinite(+r.amount) && +r.amount > 0 && +r.amount < 1e11 ? Math.round(+r.amount) : 0;
+  const notes = [];
+  if (!amount) notes.push('Chưa nghe thấy số tiền.');
+  if (!payer) notes.push('Chưa rõ ai trả: chọn ở dưới.');
+  return {
+    name: String(r.name || '').trim().slice(0, 60) || 'Đi chơi', date: /^\d{4}-\d{2}-\d{2}$/.test(r.date || '') ? r.date : todayISO(),
+    amount, amountRaw: amount ? fmtN(amount) : '', payer: payer || famsOn[0] || '', fams: famsOn,
+    absent: (Array.isArray(r.absent) ? r.absent : []).filter(id => memIds.has(id)), guests,
+    mode: r.mode === 'fam' ? 'fam' : 'head', round: r.round !== false, notes, via: 'claude', said: text,
+  };
+}
+
+// ---------- Nghe ----------
+function stopListening() {
+  voice.listening = false;
+  if (voice.rec) { try { voice.rec.onend = null; voice.rec.stop(); } catch (e) {} voice.rec = null; }
+  if (dictCap) { try { const p = dictCap.stop(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+  if (voice.interim) { voice.text = (voice.text + ' ' + voice.interim).replace(/\s+/g, ' ').trim(); voice.interim = ''; }
+}
+function startWebSpeech() {
+  const r = new SpeechRec();
+  r.lang = 'vi-VN'; r.interimResults = true; r.continuous = !/Android/i.test(navigator.userAgent); r.maxAlternatives = 1;
+  const base = voice.text ? voice.text.replace(/\s*$/, ' ') : '';
+  r.onresult = e => {
+    let fin = '', mid = '';
+    for (let i = 0; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t + ' '; else mid += t; }
+    voice.text = (base + fin).replace(/\s+/g, ' ').trimStart(); voice.interim = mid; paintVoice();
+  };
+  r.onerror = e => {
+    if (e.error === 'no-speech' || e.error === 'aborted') return;
+    voice.err = e.error === 'not-allowed' || e.error === 'service-not-allowed'
+      ? 'Trình duyệt chưa cho dùng micro. Cho phép micro (biểu tượng ổ khoá cạnh địa chỉ trang) hoặc dùng nút micro trên bàn phím.'
+      : e.error === 'network' ? 'Không kết nối được dịch vụ nghe giọng nói. Kiểm tra mạng, hoặc gõ / dùng micro bàn phím.'
+      : 'Không nghe được (' + e.error + '). Thử lại, hoặc gõ / dùng micro bàn phím.';
+    stopListening(); paintVoice();
+  };
+  r.onend = () => { if (voice.listening && voice.rec === r) { try { startWebSpeech(); } catch (e) { stopListening(); paintVoice(); } } };
+  voice.rec = r;
+  r.start();
+}
+function toggleMic() {
+  voice.err = '';
+  if (voice.listening) { stopListening(); paintVoice(); return; }
+  const ta = $('#vText'); if (ta) voice.text = ta.value;
+  if (dictCap && !dictDenied) {
+    voice.listening = true; paintVoice();
+    let p; try { p = dictCap.start(); } catch (e) { p = Promise.reject(e); }
+    Promise.resolve(p).catch(err => {
+      const code = String((err && (err.code || err.message)) || err);
+      if (/not_granted/.test(code)) dictDenied = true;
+      voice.listening = false;
+      if (SpeechRec && dictDenied) { try { voice.listening = true; startWebSpeech(); } catch (e) { voice.listening = false; } }
+      if (!voice.listening) voice.err = 'Chưa dùng được micro ở đây. Bạn gõ, hoặc dùng nút micro trên bàn phím nhé.';
+      paintVoice();
+    });
+    return;
+  }
+  if (!SpeechRec) return;
+  try { voice.listening = true; startWebSpeech(); }
+  catch (e) { voice.listening = false; voice.err = 'Không bật được micro. Bạn gõ, hoặc dùng nút micro trên bàn phím nhé.'; }
+  paintVoice();
+}
+
+// ---------- Giao diện ----------
+const MIC_SVG = '<svg viewBox="0 0 24 24" width="40" height="40" aria-hidden="true"><path fill="currentColor" d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 1 0-7 0v6A3.5 3.5 0 0 0 12 15zm6.5-3.5a1 1 0 1 0-2 0 4.5 4.5 0 0 1-9 0 1 1 0 1 0-2 0 6.5 6.5 0 0 0 5.5 6.42V20H8.5a1 1 0 1 0 0 2h7a1 1 0 1 0 0-2H13v-2.08a6.5 6.5 0 0 0 5.5-6.42z"/></svg>';
+function openVoice() {
+  voice.open = true; voice.step = 'say'; voice.text = ''; voice.interim = ''; voice.err = ''; voice.d = null; voice.busy = false;
+  renderVoice();
+  if (!canListen() && window.innerWidth >= 900) { const ta = $('#vText'); if (ta) ta.focus(); }
+}
+function renderVoice() {
+  if (!voice.open) return;
+  showModal(voice.step === 'review' ? voiceReviewHTML() : voiceSayHTML());
+}
+function voiceSayHTML() {
+  const listen = canListen();
+  const ex = 'Tối qua ăn lẩu hết 1 triệu 2, nhà Phúc trả, nhà Cường không đi, Ken vắng, có khách là anh Hải đi cùng nhà Đông.';
+  return `<div class="mhead"><h2>Nói để tạo sự kiện</h2><button class="btn sm ghost" data-act="closeModal" aria-label="Đóng">✕</button></div>
+    <p class="note" style="margin:0">Kể tự nhiên: tên buổi, ngày, số tiền, ai trả, nhà nào đi hay không đi, ai vắng, khách mời, chia theo người hay theo nhà.</p>
+    <div class="vex"><b>Ví dụ</b>“${esc(ex)}”</div>
+    ${listen ? `<button class="vmic${voice.listening ? ' on' : ''}" id="vMic" data-vact="mic" aria-pressed="${voice.listening}" aria-label="${voice.listening ? 'Dừng nghe' : 'Bấm để nói'}">${MIC_SVG}</button>
+      <div class="vstate" id="vState" aria-live="polite">${voice.listening ? 'Đang nghe… nói xong bấm lại để dừng' : 'Bấm micro rồi nói'}</div>` : ''}
+    <label class="fld"><span>${listen ? 'Câu bạn nói (sửa được)' : 'Câu mô tả sự kiện'}</span>
+      <textarea id="vText" data-vf="text" rows="4" placeholder="${listen ? 'Lời nói sẽ hiện ở đây…' : 'Bấm vào đây rồi bấm nút micro trên bàn phím để đọc, hoặc gõ'}" autocapitalize="sentences">${esc(voice.text)}</textarea></label>
+    <div class="vinterim" id="vInterim">${esc(voice.interim)}</div>
+    <div class="err" id="vErr">${esc(voice.err)}</div>
+    ${listen ? '<p class="note" style="margin:0">Hoặc gõ / dùng nút micro trên bàn phím điện thoại.</p>'
+      : '<p class="note" style="margin:0">Trình duyệt này chưa nghe trực tiếp được. Trên iPhone, Android: bấm vào ô rồi bấm nút micro 🎤 trên bàn phím để đọc.</p>'}
+    <div class="btnrow">
+      <button class="btn primary" data-vact="parse"${voice.busy ? ' disabled' : ''}>Hiểu câu này →</button>
+      ${canAI() ? `<button class="btn teal" data-vact="ai"${voice.busy ? ' disabled' : ''}>${voice.busy ? 'Claude đang đọc…' : 'Nhờ Claude hiểu'}</button>` : ''}
+    </div>`;
+}
+function voiceReviewHTML() {
+  const d = voice.d, allF = fams();
+  const famOpts = allF.map(f => `<option value="${f.id}"${d.payer === f.id ? ' selected' : ''}>${esc(f.name)}${d.fams.includes(f.id) ? '' : ' (không đi)'}</option>`).join('')
+    + d.guests.filter(g => !g.fam).map(g => `<option value="${g.id}"${d.payer === g.id ? ' selected' : ''}>${esc(g.name)} (khách đi riêng)</option>`).join('');
+  const famRows = allF.map((f, i) => {
+    const on = d.fams.includes(f.id);
+    return `<div class="vfam${on ? '' : ' off'}" style="--fc:${famColor(i)}"><button class="switch${on ? ' on' : ''}" data-vact="fam" data-id="${f.id}" role="switch" aria-checked="${on}"><i></i>${esc(f.name)}</button>
+      ${on ? `<div class="vppl">${f.members.map(m => { const ab = d.absent.includes(m.id); return `<button class="vchip${ab ? ' ab' : ''}" data-vact="absent" data-id="${m.id}" aria-pressed="${!ab}">${esc(m.name)}${ab ? ' · vắng' : ''}</button>`; }).join('')}</div>` : ''}</div>`;
+  }).join('');
+  const guests = d.guests.map(g => `<span class="vchip g">${esc(g.name)}${g.fam ? ' · cùng ' + esc(shortName(famById(g.fam) ? famById(g.fam).name : '')) : ' · đi riêng'}<button class="xbtn" data-vact="delGuest" data-id="${g.id}" aria-label="Bỏ khách ${esc(g.name)}">×</button></span>`).join('');
+  const amt = parseAmount(d.amountRaw);
+  return `<div class="mhead"><h2>Kiểm tra trước khi tạo</h2><button class="btn sm ghost" data-act="closeModal" aria-label="Đóng">✕</button></div>
+    <div class="vsaid"><span>${d.via === 'claude' ? 'Claude hiểu từ câu' : 'Máy hiểu từ câu'}</span>“${esc(d.said)}”</div>
+    ${d.notes.length ? `<div class="vnotes">${d.notes.map(n => `<div>• ${esc(n)}</div>`).join('')}</div>` : ''}
+    <div class="row2">
+      <label class="fld"><span>Tên sự kiện</span><input type="text" data-vf="name" value="${esc(d.name)}" maxlength="60" autocomplete="off"></label>
+      <label class="fld"><span>Ngày</span><input type="date" data-vf="date" value="${esc(d.date)}"></label>
+    </div>
+    <label class="fld"><span>Số tiền</span><input type="text" class="amt-in" data-vf="amount" inputmode="decimal" autocomplete="off" placeholder="VD: 560k" value="${esc(d.amountRaw)}"></label>
+    <div class="hint" id="vAmtHint">${d.amountRaw ? (amt == null ? '<span class="err">Chưa hiểu số này</span>' : '= ' + esc(fmt(amt))) : 'Gõ kiểu 560k, 1tr2, 1.500.000'}</div>
+    <label class="fld"><span>Ai trả</span><select data-vf="payer">${famOpts}</select></label>
+    <div class="fld"><span>Cách chia</span><div class="seg" role="group">
+      <button data-vact="mode" data-v="head" class="${d.mode !== 'fam' ? 'on' : ''}" aria-pressed="${d.mode !== 'fam'}">Theo đầu người</button>
+      <button data-vact="mode" data-v="fam" class="${d.mode === 'fam' ? 'on' : ''}" aria-pressed="${d.mode === 'fam'}">Theo gia đình</button></div></div>
+    <div class="fld"><span>Ai đi (bấm tên để đánh dấu vắng)</span><div class="vfams">${famRows}</div></div>
+    ${d.guests.length ? `<div class="fld"><span>Khách mời</span><div class="vppl">${guests}</div>${isAdmin ? '' : '<p class="note" style="margin:4px 0 0">Chỉ chủ trang được thêm khách: khách sẽ không được thêm.</p>'}</div>` : ''}
+    <p class="note" style="margin:0">Tỉ lệ từng người (trẻ em, miễn phí…) lấy theo danh bạ; tạo xong vẫn sửa được như bình thường.</p>
+    <div class="btnrow"><button class="btn ghost" data-vact="back">← Nói lại</button><button class="btn primary" data-vact="create">Tạo sự kiện</button></div>`;
+}
+function paintVoice() {
+  if (!voice.open || voice.step !== 'say') return;
+  const ta = $('#vText'), ii = $('#vInterim'), mic = $('#vMic'), st = $('#vState'), er = $('#vErr');
+  if (ta && document.activeElement !== ta) ta.value = voice.text;
+  if (ta && voice.listening) ta.scrollTop = ta.scrollHeight;
+  if (ii) ii.textContent = voice.interim;
+  if (er) er.textContent = voice.err;
+  if (mic) { mic.classList.toggle('on', voice.listening); mic.setAttribute('aria-pressed', String(voice.listening)); mic.setAttribute('aria-label', voice.listening ? 'Dừng nghe' : 'Bấm để nói'); }
+  if (st) st.textContent = voice.listening ? 'Đang nghe… nói xong bấm lại để dừng' : (voice.text ? 'Xong. Kiểm tra câu rồi bấm "Hiểu câu này"' : 'Bấm micro rồi nói');
+}
+async function goReview(useAI) {
+  const ta = $('#vText'); if (ta) voice.text = ta.value;
+  stopListening();
+  const text = (voice.text + ' ' + voice.interim).trim();
+  if (!text) { voice.err = 'Chưa có câu nào. Bấm micro để nói, hoặc gõ vào ô.'; paintVoice(); return; }
+  if (useAI) {
+    voice.busy = true; voice.err = ''; renderVoice();
+    try { voice.d = await aiParse(text); }
+    catch (e) {
+      voice.busy = false;
+      if (e && e.code === 'not_granted') sampleCap = null;
+      toast('Claude chưa hiểu được (' + ((e && e.message) || 'lỗi') + '). Dùng cách hiểu trên máy.');
+      voice.d = voiceParse(text);
+    }
+    voice.busy = false;
+    if (!voice.open) return;
+  } else voice.d = voiceParse(text);
+  voice.step = 'review'; renderVoice();
+}
+function createFromVoice() {
+  const d = voice.d; if (!d) return;
+  const amount = parseAmount(d.amountRaw);
+  if (d.amountRaw && amount == null) { toast('Số tiền chưa đúng, sửa lại giúp nhé'); return; }
+  const ev = newEvent(false);
+  const guests = isAdmin ? d.guests.map(g => ({ id: g.id, name: g.name, fam: g.fam, w: g.w })) : [];
+  const ok = id => famById(id) || guests.some(g => g.id === id);
+  Object.assign(ev, {
+    name: String(d.name || '').trim() || 'Đi chơi', date: d.date || todayISO(), amount: amount || 0, amountRaw: amount ? fmtN(amount) : '',
+    fams: fams().map(f => f.id).filter(id => d.fams.includes(id)), absent: d.absent.slice(), guests, mode: d.mode, round: d.round !== false,
+  });
+  ev.payer = ok(d.payer) ? d.payer : (ev.fams[0] || '');
+  state.events.push(ev); ui.tab = ev.id; saveUI();
+  voice.open = false; closeModal(); commit();
+  toast(`Đã tạo "${ev.name}" từ giọng nói`);
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-vact]'); if (!t || !voice.open) return;
+  const d = voice.d, id = t.dataset.id;
+  switch (t.dataset.vact) {
+    case 'mic': toggleMic(); break;
+    case 'parse': goReview(false); break;
+    case 'ai': goReview(true); break;
+    case 'back': voice.step = 'say'; voice.err = ''; renderVoice(); break;
+    case 'create': createFromVoice(); break;
+    case 'mode': d.mode = t.dataset.v; renderVoice(); break;
+    case 'fam':
+      if (d.fams.includes(id)) d.fams = d.fams.filter(x => x !== id);
+      else { d.fams.push(id); const f = famById(id); if (f.members.every(m => d.absent.includes(m.id))) d.absent = d.absent.filter(x => !f.members.some(m => m.id === x)); }
+      renderVoice(); break;
+    case 'absent': d.absent = d.absent.includes(id) ? d.absent.filter(x => x !== id) : [...d.absent, id]; renderVoice(); break;
+    case 'delGuest': d.guests = d.guests.filter(g => g.id !== id); if (d.payer === id) d.payer = d.fams[0] || ''; renderVoice(); break;
+  }
+});
+document.addEventListener('input', e => {
+  const t = e.target, f = t.dataset && t.dataset.vf; if (!f || !voice.open) return;
+  if (f === 'text') { voice.text = t.value; return; }
+  const d = voice.d; if (!d) return;
+  if (f === 'name') d.name = t.value;
+  if (f === 'date') d.date = t.value;
+  if (f === 'payer') d.payer = t.value;
+  if (f === 'amount') { d.amountRaw = t.value; const a = parseAmount(t.value), h = $('#vAmtHint'); if (h) h.innerHTML = !t.value.trim() ? 'Gõ kiểu 560k, 1tr2, 1.500.000' : a == null ? '<span class="err">Chưa hiểu số này</span>' : '= ' + esc(fmt(a)); }
+});
+document.addEventListener('change', e => { const t = e.target; if (voice.open && t.dataset && (t.dataset.vf === 'payer' || t.dataset.vf === 'date')) voice.d[t.dataset.vf === 'payer' ? 'payer' : 'date'] = t.value; });
+// Ctrl/⌘ + Enter trong ô câu nói = "Hiểu câu này"
+document.addEventListener('keydown', e => { if (voice.open && e.target.id === 'vText' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); goReview(false); } });
+// claude.ai: lấy sẵn dictation + sample (phải có trước khi bấm micro, vì start() phải gọi ngay trong lần bấm)
+(async () => {
+  try {
+    if (!window.claude || typeof window.claude.use !== 'function') return;
+    const [dc, sc] = await Promise.all([window.claude.use('dictation').catch(() => null), window.claude.use('sample').catch(() => null)]);
+    sampleCap = sc || null;
+    if (dc) {
+      dictCap = dc;
+      dc.onPartial(({ text }) => { voice.interim = text || ''; paintVoice(); });
+      dc.onFinal(({ text }) => { if (text) voice.text = (voice.text + ' ' + text).replace(/\s+/g, ' ').trim(); voice.interim = ''; paintVoice(); });
+      dc.onState(({ state: st }) => { const on = st === 'listening'; if (voice.listening !== on && !voice.rec) { voice.listening = on; paintVoice(); } });
+    }
+    if (voice.open && voice.step === 'say') { const ta = $('#vText'); if (ta) voice.text = ta.value; renderVoice(); }
+  } catch (e) {}
+})();
+
 /* ==================== 11. KHỞI ĐỘNG ==================== */
 render();
 requestAnimationFrame(() => window.scrollTo(0, ui.scrollY || 0));
@@ -1305,7 +1914,7 @@ window.addEventListener('scroll', () => { clearTimeout(scrollT); scrollT = setTi
   } catch (e) {}
 })();
 // Dùng cho kiểm thử
-window.VMP = { parseAmount, computeEvent, computeSummary, buildVietQR, crc16, crc32, QR, makeZip, newEvent, qrContent, buildReportImages, transferInfo, get state() { return state; }, set state(s) { state = s; }, ui, render, save };
+window.VMP = { voiceParse, parseAmount, computeEvent, computeSummary, buildVietQR, crc16, crc32, QR, makeZip, newEvent, qrContent, buildReportImages, transferInfo, get state() { return state; }, set state(s) { state = s; }, ui, render, save };
 </script>
 </body>
 </html>
