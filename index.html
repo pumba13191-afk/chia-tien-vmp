@@ -1325,7 +1325,7 @@ async function saveZip() {
 // Trên GitHub Pages: nếu có điền AI_WORKER_URL thì "Hiểu câu này" nhờ AI miễn phí (Gemini, qua Cloudflare Worker
 // giữ khoá, xem ai-worker/HUONG-DAN.md). AI lỗi / hết lượt thì tự dùng bộ đọc trên máy. Để trống = chỉ dùng bộ đọc trên máy.
 // Không có khoá API nào trong trang này.
-const AI_WORKER_URL = ''; // vd 'https://chia-tien-ai.ten-ban.workers.dev'
+const AI_WORKER_URL = 'https://chia-tien-ai.pumba13191.workers.dev'; // vd 'https://chia-tien-ai.ten-ban.workers.dev'
 const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
 let dictCap = null, sampleCap = null, dictDenied = false;
 const voice = { open: false, step: 'say', text: '', interim: '', listening: false, rec: null, d: null, busy: false, err: '' };
