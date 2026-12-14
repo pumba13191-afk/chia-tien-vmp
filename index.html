@@ -1322,11 +1322,16 @@ async function saveZip() {
 // Nghe: claude.ai có sẵn "dictation"; trình duyệt khác dùng Web Speech (Chrome, Edge, Safari). Không có thì gõ / micro bàn phím.
 // Hiểu câu: mặc định dùng bộ đọc tiếng Việt chạy ngay trên máy (không gửi đi đâu, không tốn phí).
 // Tuỳ chọn "Nhờ Claude hiểu": chỉ có khi mở trang trên claude.ai (dùng hạn mức Claude của người đang xem).
-// Trên GitHub Pages / file trên máy: chỉ dùng bộ đọc trên máy, không cần tài khoản hay khoá gì.
+// Trên GitHub Pages: nếu có điền AI_WORKER_URL thì "Hiểu câu này" nhờ AI miễn phí (Gemini, qua Cloudflare Worker
+// giữ khoá, xem ai-worker/HUONG-DAN.md). AI lỗi / hết lượt thì tự dùng bộ đọc trên máy. Để trống = chỉ dùng bộ đọc trên máy.
+// Không có khoá API nào trong trang này.
+const AI_WORKER_URL = 'https://chia-tien-ai.pumba13191.workers.dev'; // vd 'https://chia-tien-ai.ten-ban.workers.dev'
 const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
 let dictCap = null, sampleCap = null, dictDenied = false;
 const voice = { open: false, step: 'say', text: '', interim: '', listening: false, rec: null, d: null, busy: false, err: '' };
-const canAI = () => !!sampleCap;
+const hasWorker = () => !!AI_WORKER_URL && /^https:\/\//.test(AI_WORKER_URL);
+const canAI = () => !!sampleCap || hasWorker();
+const aiName = () => sampleCap ? 'Claude' : 'AI';
 const canListen = () => (!!dictCap && !dictDenied) || !!SpeechRec;
 
 // ---------- Chuẩn hoá ----------
@@ -1668,13 +1673,29 @@ Quy tắc:
 Câu: """${text}"""`;
 }
 const AI_KEYS = ['name', 'date', 'amount', 'payer', 'families', 'absent', 'guests', 'mode', 'round'];
+// Gọi Cloudflare Worker (AI miễn phí). Quá 20 giây hoặc lỗi thì ném lỗi để quay về bộ đọc trên máy.
+async function workerAsk(prompt) {
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ctl && setTimeout(() => ctl.abort(), 20000);
+  try {
+    const res = await fetch(AI_WORKER_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ prompt }), signal: ctl ? ctl.signal : undefined });
+    const j = await res.json().catch(() => null);
+    if (!res.ok || !j || !j.result) throw new Error(res.status === 502 ? 'AI hết lượt hoặc đang bận' : 'máy chủ AI lỗi ' + res.status);
+    return j.result;
+  } catch (e) {
+    if (e && e.name === 'AbortError') throw new Error('AI trả lời quá lâu');
+    if (e instanceof TypeError) throw new Error('không kết nối được AI');
+    throw e;
+  } finally { if (timer) clearTimeout(timer); }
+}
 async function aiParse(text) {
   const prompt = aiPrompt(text);
   const ask = prompt + '\nChỉ trả về đúng một đối tượng JSON với các khoá: ' + AI_KEYS.join(', ') + '.';
-  let r;
-  if (typeof sampleCap.json === 'function') r = await sampleCap.json(ask, { modelTier: 'quick' });
+  let r, via = 'claude';
+  if (!sampleCap) { r = await workerAsk(ask); via = 'ai'; }
+  else if (typeof sampleCap.json === 'function') r = await sampleCap.json(ask, { modelTier: 'quick' });
   else { const o = await sampleCap(ask, { modelTier: 'quick' }); r = JSON.parse(String(o.text).replace(/^[^{]*/, '').replace(/[^}]*$/, '')); }
-  if (!r || typeof r !== 'object') throw new Error('Claude không trả kết quả');
+  if (!r || typeof r !== 'object') throw new Error('AI không trả kết quả');
   // Kiểm tra lại mọi id theo danh bạ thật
   const allIds = fams().map(f => f.id);
   const memIds = new Set(fams().flatMap(f => f.members.map(m => m.id)));
@@ -1692,7 +1713,7 @@ async function aiParse(text) {
     name: String(r.name || '').trim().slice(0, 60) || 'Đi chơi', date: /^\d{4}-\d{2}-\d{2}$/.test(r.date || '') ? r.date : todayISO(),
     amount, amountRaw: amount ? fmtN(amount) : '', payer: payer || famsOn[0] || '', fams: famsOn,
     absent: (Array.isArray(r.absent) ? r.absent : []).filter(id => memIds.has(id)), guests,
-    mode: r.mode === 'fam' ? 'fam' : 'head', round: r.round !== false, notes, via: 'claude', said: text,
+    mode: r.mode === 'fam' ? 'fam' : 'head', round: r.round !== false, notes, via, said: text,
   };
 }
 
@@ -1773,8 +1794,11 @@ function voiceSayHTML() {
     ${listen ? '<p class="note" style="margin:0">Hoặc gõ / dùng nút micro trên bàn phím điện thoại.</p>'
       : '<p class="note" style="margin:0">Trình duyệt này chưa nghe trực tiếp được. Trên iPhone, Android: bấm vào ô rồi bấm nút micro 🎤 trên bàn phím để đọc.</p>'}
     <div class="btnrow">
-      <button class="btn primary" data-vact="parse"${voice.busy ? ' disabled' : ''}>Hiểu câu này →</button>
-      ${canAI() ? `<button class="btn teal" data-vact="ai"${voice.busy ? ' disabled' : ''}>${voice.busy ? 'Claude đang đọc…' : 'Nhờ Claude hiểu'}</button>` : ''}
+      ${!sampleCap && hasWorker()
+        ? `<button class="btn primary" data-vact="ai"${voice.busy ? ' disabled' : ''}>${voice.busy ? 'AI đang đọc…' : 'Hiểu câu này →'}</button>
+      <button class="btn" data-vact="parse"${voice.busy ? ' disabled' : ''}>Hiểu nhanh (không AI)</button>`
+        : `<button class="btn primary" data-vact="parse"${voice.busy ? ' disabled' : ''}>Hiểu câu này →</button>
+      ${canAI() ? `<button class="btn teal" data-vact="ai"${voice.busy ? ' disabled' : ''}>${voice.busy ? 'Claude đang đọc…' : 'Nhờ Claude hiểu'}</button>` : ''}`}
     </div>`;
 }
 function voiceReviewHTML() {
@@ -1789,7 +1813,7 @@ function voiceReviewHTML() {
   const guests = d.guests.map(g => `<span class="vchip g">${esc(g.name)}${g.fam ? ' · cùng ' + esc(shortName(famById(g.fam) ? famById(g.fam).name : '')) : ' · đi riêng'}<button class="xbtn" data-vact="delGuest" data-id="${g.id}" aria-label="Bỏ khách ${esc(g.name)}">×</button></span>`).join('');
   const amt = parseAmount(d.amountRaw);
   return `<div class="mhead"><h2>Kiểm tra trước khi tạo</h2><button class="btn sm ghost" data-act="closeModal" aria-label="Đóng">✕</button></div>
-    <div class="vsaid"><span>${d.via === 'claude' ? 'Claude hiểu từ câu' : 'Máy hiểu từ câu'}</span>“${esc(d.said)}”</div>
+    <div class="vsaid"><span>${d.via === 'claude' ? 'Claude hiểu từ câu' : d.via === 'ai' ? 'AI hiểu từ câu' : 'Máy hiểu từ câu'}</span>“${esc(d.said)}”</div>
     ${d.notes.length ? `<div class="vnotes">${d.notes.map(n => `<div>• ${esc(n)}</div>`).join('')}</div>` : ''}
     <div class="row2">
       <label class="fld"><span>Tên sự kiện</span><input type="text" data-vf="name" value="${esc(d.name)}" maxlength="60" autocomplete="off"></label>
@@ -1827,7 +1851,7 @@ async function goReview(useAI) {
     catch (e) {
       voice.busy = false;
       if (e && e.code === 'not_granted') sampleCap = null;
-      toast('Claude chưa hiểu được (' + ((e && e.message) || 'lỗi') + '). Dùng cách hiểu trên máy.');
+      toast(aiName() + ' chưa hiểu được (' + ((e && e.message) || 'lỗi') + '). Dùng cách hiểu trên máy.');
       voice.d = voiceParse(text);
     }
     voice.busy = false;
@@ -1881,7 +1905,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => { const t = e.target; if (voice.open && t.dataset && (t.dataset.vf === 'payer' || t.dataset.vf === 'date')) voice.d[t.dataset.vf === 'payer' ? 'payer' : 'date'] = t.value; });
 // Ctrl/⌘ + Enter trong ô câu nói = "Hiểu câu này"
-document.addEventListener('keydown', e => { if (voice.open && e.target.id === 'vText' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); goReview(false); } });
+document.addEventListener('keydown', e => { if (voice.open && e.target.id === 'vText' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); goReview(!sampleCap && hasWorker()); } });
 // claude.ai: lấy sẵn dictation + sample (phải có trước khi bấm micro, vì start() phải gọi ngay trong lần bấm)
 (async () => {
   try {
